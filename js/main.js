@@ -26,55 +26,79 @@ if (directEmailEl) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Contact Form Handler (Opens email draft + Clipboard Fallback)
+// 2. Contact Form Handler (Direct Web Submission via FormSubmit + Fallback)
 // ---------------------------------------------------------------------------
 const inquiryForm = document.getElementById('inquiry');
+const submitBtn = document.getElementById('submit-btn');
 if (inquiryForm) {
-  inquiryForm.addEventListener('submit', function (event) {
+  inquiryForm.addEventListener('submit', async function (event) {
     event.preventDefault();
     const status = document.getElementById('status');
     const copyBtn = document.getElementById('copy-draft-btn');
-
-    if (!CONTACT_EMAIL) {
-      status.textContent = 'This is a portfolio preview. An email destination has not been configured, so your inquiry has not been sent.';
-      return;
-    }
 
     const name = document.getElementById('name').value.trim();
     const email = document.getElementById('email').value.trim();
     const brief = document.getElementById('brief').value.trim();
     const body = `Name: ${name}\nReply email: ${email}\n\nProject brief:\n${brief}`;
 
-    const subject = encodeURIComponent(`Design project inquiry from ${name}`);
-    const mailtoUrl = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${encodeURIComponent(body)}`;
+    // Anti-bot check
+    const honey = inquiryForm.querySelector('input[name="_honey"]');
+    if (honey && honey.value) return;
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Sending message...';
+    }
+    status.textContent = 'Sending your inquiry directly to Shrived...';
+    status.style.color = '';
 
     try {
-      window.location.href = mailtoUrl;
-      status.textContent = 'Opening your email client with the draft... If your email app does not open automatically, click the button below to copy your message and send it directly to ' + CONTACT_EMAIL;
-    } catch (err) {
-      status.textContent = 'Could not launch email app. Use the button below to copy your inquiry and email ' + CONTACT_EMAIL + ' directly.';
-    }
+      const response = await fetch(`https://formsubmit.co/ajax/${CONTACT_EMAIL}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          name: name,
+          email: email,
+          message: brief,
+          _subject: `New Portfolio Project Inquiry from ${name}`
+        })
+      });
 
-    // Enable clipboard copy fallback
-    if (copyBtn) {
-      copyBtn.style.display = 'inline-flex';
-      copyBtn.onclick = function () {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(body).then(() => {
-            copyBtn.textContent = 'Message copied to clipboard! ✓';
-            setTimeout(() => { copyBtn.textContent = 'Copy message to clipboard'; }, 3000);
-          });
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = body;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          copyBtn.textContent = 'Message copied to clipboard! ✓';
-          setTimeout(() => { copyBtn.textContent = 'Copy message to clipboard'; }, 3000);
-        }
-      };
+      const result = await response.json();
+
+      if (response.ok && (result.success === "true" || result.success === true)) {
+        status.textContent = 'Thank you! Your inquiry has been sent successfully. I will get back to you soon.';
+        status.style.color = '#2e7d32';
+        inquiryForm.reset();
+        if (copyBtn) copyBtn.style.display = 'none';
+      } else {
+        throw new Error(result.message || 'Submission failed');
+      }
+    } catch (err) {
+      status.textContent = 'Web submission could not connect. Opening email draft... Or click below to copy your inquiry.';
+      status.style.color = '';
+      const subject = encodeURIComponent(`Design project inquiry from ${name}`);
+      window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${encodeURIComponent(body)}`;
+
+      if (copyBtn) {
+        copyBtn.style.display = 'inline-flex';
+        copyBtn.onclick = function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(body).then(() => {
+              copyBtn.textContent = 'Message copied to clipboard! ✓';
+              setTimeout(() => { copyBtn.textContent = 'Copy message to clipboard'; }, 3000);
+            });
+          }
+        };
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Send project inquiry <span aria-hidden="true">↗</span>';
+      }
     }
   });
 }
