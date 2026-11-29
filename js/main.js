@@ -1,6 +1,7 @@
 /**
- * Shrived Dhone Portfolio Script
- * Handles contact email draft generation, clipboard fallback, and logo preview dialog/animation.
+ * Shrived Dhone Portfolio Script (shriworkplace.dev)
+ * Handles contact email draft generation, FormSubmit AJAX, clipboard fallback,
+ * animated logo toggle, and dynamic logo preview modal.
  */
 
 // ---------------------------------------------------------------------------
@@ -41,7 +42,7 @@ if (inquiryForm) {
     const brief = document.getElementById('brief').value.trim();
     const body = `Name: ${name}\nReply email: ${email}\n\nProject brief:\n${brief}`;
 
-    // Anti-bot check
+    // Anti-bot honeypot check
     const honey = inquiryForm.querySelector('input[name="_honey"]');
     if (honey && honey.value) return;
 
@@ -69,8 +70,8 @@ if (inquiryForm) {
 
       const result = await response.json();
 
-      if (response.ok && (result.success === "true" || result.success === true)) {
-        status.textContent = 'Thank you! Your inquiry has been sent successfully. I will get back to you soon.';
+      if (response.ok && (result.success === 'true' || result.success === true)) {
+        status.textContent = 'Thank you! Your inquiry has been sent successfully. I will get back to you within 2 business days.';
         status.style.color = '#2e7d32';
         inquiryForm.reset();
         if (copyBtn) copyBtn.style.display = 'none';
@@ -78,7 +79,7 @@ if (inquiryForm) {
         throw new Error(result.message || 'Submission failed');
       }
     } catch (err) {
-      status.textContent = 'Web submission could not connect. Opening email draft... Or click below to copy your inquiry.';
+      status.textContent = 'Web submission could not connect. Opening email draft... Or click below to copy your message.';
       status.style.color = '';
       const subject = encodeURIComponent(`Design project inquiry from ${name}`);
       window.location.href = `mailto:${CONTACT_EMAIL}?subject=${subject}&body=${encodeURIComponent(body)}`;
@@ -89,7 +90,7 @@ if (inquiryForm) {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(body).then(() => {
               copyBtn.textContent = 'Message copied to clipboard! ✓';
-              setTimeout(() => { copyBtn.textContent = 'Copy message to clipboard'; }, 3000);
+              setTimeout(() => { copyBtn.textContent = 'Copy my message'; }, 3000);
             });
           }
         };
@@ -123,7 +124,7 @@ if (logoToggle) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Logo Modal Dialog
+// 4. Dynamic Logo Modal Dialog
 // ---------------------------------------------------------------------------
 const dialog = document.getElementById('logo-dialog');
 
@@ -133,12 +134,15 @@ if (dialog) {
       const image = button.querySelector('img');
       const large = document.getElementById('dialog-image');
       const dialogTitle = document.getElementById('dialog-title');
-      const cardTitle = button.closest('article').querySelector('h3');
+      const card = button.closest('article');
+      const cardTitle = card ? card.querySelector('h3') : null;
 
-      large.src = image.id === 'logo-art' ? logoStill : image.src;
-      large.alt = image.alt;
-      if (cardTitle) {
-        dialogTitle.textContent = cardTitle.textContent;
+      if (large && image) {
+        large.src = image.id === 'logo-art' ? logoStill : image.src;
+        large.alt = image.alt;
+      }
+      if (dialogTitle && cardTitle) {
+        dialogTitle.textContent = cardTitle.textContent.trim();
       }
       dialog.showModal();
     });
@@ -149,7 +153,7 @@ if (dialog) {
     closeBtn.addEventListener('click', () => dialog.close());
   }
 
-  // Close when clicking the backdrop
+  // Close when clicking the backdrop outside the dialog box
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) {
       const r = dialog.getBoundingClientRect();
